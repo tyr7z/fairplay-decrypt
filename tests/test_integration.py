@@ -94,7 +94,20 @@ class ContainerTests(unittest.TestCase):
     def test_all_supf_format_tags_for_both_versions(self):
         for version in (3, 5):
             header_size = 32 if version == 3 else 12
-            for tag in (b"319", b"322", b"502", b"507", b"510", b"611", b"612"):
+            for tag in (
+                b"319",
+                b"322",
+                b"325",
+                b"328",
+                b"405",
+                b"500",
+                b"502",
+                b"504",
+                b"507",
+                b"510",
+                b"611",
+                b"612",
+            ):
                 with self.subTest(version=version, tag=tag):
                     container = bytes([version]) + tag + bytes(4) + struct.pack(">I", 1)
                     container += struct.pack(">Iii", header_size + 32, core.ARM32, 9)

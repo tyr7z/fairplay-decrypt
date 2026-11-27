@@ -13,6 +13,20 @@ ARM32 = 0x0000000C
 ARM64 = 0x0100000C
 ARM64_32 = 0x0200000C
 ARM_CPU_TYPES = (ARM32, ARM64, ARM64_32)
+SUPF_FORMATS = (
+    b"319",
+    b"322",
+    b"325",
+    b"328",
+    b"405",
+    b"500",
+    b"502",
+    b"504",
+    b"507",
+    b"510",
+    b"611",
+    b"612",
+)
 MH_MAGIC = 0xFEEDFACE
 MH_MAGIC_64 = 0xFEEDFACF
 LC_ENCRYPTION_INFO = 0x21
@@ -232,11 +246,7 @@ def pclass_page_key_offset(supp: bytes, absolute_page: int) -> int:
 def arm_supf_record_offset(
     supf: bytes, required_pages: int, wanted_cpu: int, wanted_subtype: int
 ) -> int:
-    if (
-        len(supf) < 12
-        or supf[0] not in (3, 5)
-        or supf[1:4] not in (b"319", b"322", b"502", b"507", b"510", b"611", b"612")
-    ):
+    if len(supf) < 12 or supf[0] not in (3, 5) or supf[1:4] not in SUPF_FORMATS:
         raise ValueError("unsupported SUPF format")
     header_size = 32 if supf[0] == 3 else 12
     count = struct.unpack_from(">I", supf, 8)[0]
