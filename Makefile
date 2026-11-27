@@ -1,11 +1,11 @@
 .DEFAULT_GOAL := all
 
-PY_FILES := core.py decrypt.py credential-retrieval/retrieve.py credential-retrieval/native_ssh.py
+PY_FILES := core.py decrypt.py credential-retrieval/retrieve.py credential-retrieval/native_ssh.py tests/test_integration.py
 RUFF := uvx --from ruff==0.14.3 ruff
 BLACK := uvx --from black==26.10.1 black
 MYPY := uvx --from mypy==2.4.0 --with-requirements requirements.txt mypy
 
-.PHONY: all credential-bundle lint lint-ruff lint-black lint-mypy format
+.PHONY: all credential-bundle lint lint-ruff lint-black lint-mypy format test
 
 all:
 ifeq ($(shell uname -s),Darwin)
@@ -16,6 +16,9 @@ credential-bundle:
 	@$(MAKE) --no-print-directory -C credential-retrieval
 
 lint: lint-ruff lint-black lint-mypy
+
+test:
+	uv run --with-requirements requirements.txt python -m unittest discover -s tests -v
 
 lint-ruff:
 	@$(RUFF) check $(PY_FILES) || { printf '%s\n' "Ruff failed. Run 'make format' to apply available fixes, then 'make lint'." >&2; exit 1; }

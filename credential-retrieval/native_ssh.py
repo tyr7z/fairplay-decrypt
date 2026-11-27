@@ -67,8 +67,6 @@ class SSHDevice:
             "LogLevel=ERROR",
             *authentication,
             "-o",
-            "IgnoreUnknown=WarnWeakCrypto",
-            "-o",
             "StrictHostKeyChecking=accept-new",
             "-o",
             "UserKnownHostsFile=/dev/null",

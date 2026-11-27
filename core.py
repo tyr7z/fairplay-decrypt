@@ -102,17 +102,17 @@ def arm_encryption_infos(data: bytes) -> list[MachoInfo]:
 
 
 def _arm_slice_info(data: bytes, base: int, slice_size: int) -> MachoInfo | None:
-    if base + slice_size > len(data) or base + 28 > len(data):
+    if base + slice_size > len(data) or slice_size < 28:
         raise ValueError("Mach-O slice exceeds file")
     magic = struct.unpack_from("<I", data, base)[0]
     if magic == MH_MAGIC_64:
-        if base + 32 > len(data):
+        if slice_size < 32:
             raise ValueError("truncated arm64 Mach-O header")
         # cputype/cpusubtype are int32_t per <mach-o/loader.h>.
         _magic, cpu, subtype, _type, ncmds, sizeofcmds, _flags, _res = (
             struct.unpack_from("<IiiIIIII", data, base)
         )
-        if cpu != ARM64:
+        if cpu not in (ARM64, ARM64_32):
             raise ValueError("invalid arm64 Mach-O header")
         header_size, encryption_command = 32, LC_ENCRYPTION_INFO_64
     elif magic == MH_MAGIC:
@@ -139,7 +139,7 @@ def _arm_slice_info(data: bytes, base: int, slice_size: int) -> MachoInfo | None
         if size < 8 or pos + size > commands_end:
             raise ValueError("invalid load command")
         if cmd == encryption_command:
-            if size < 20:
+            if size < (24 if encryption_command == LC_ENCRYPTION_INFO_64 else 20):
                 raise ValueError("short encryption info command")
             cryptoff, cryptsize, cryptid = struct.unpack_from("<III", data, pos + 8)
             found.append((cryptoff, cryptsize, cryptid, pos + 16))
@@ -215,9 +215,9 @@ def pclass_page_key_offset(supp: bytes, absolute_page: int) -> int:
     ``base + 32 * p``. The v01 header stores a 20-byte code-signature SHA-1
     that v04 omits.
     """
-    version = supp[0]
-    if len(supp) < 8 or version not in (1, 4):
+    if len(supp) < 8 or supp[0] not in (1, 4):
         raise ValueError("unsupported SUPP format")
+    version = supp[0]
     pos = 4 + (20 if version == 1 else 0)
     if pos + 4 > len(supp):
         raise ValueError("truncated SUPP header")
