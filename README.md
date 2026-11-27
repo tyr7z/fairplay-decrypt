@@ -35,6 +35,15 @@ If `--credential` is omitted, the tool reads `credential.bin` beside
 `decrypt.py`. The output
 path must not exist.
 
+Store metadata is kept by default. Pass `--strip-metadata` to remove
+`iTunesMetadata.plist`, `iTunesArtwork*`, `META-INF/com.apple.*`, and all
+`SC_Info/` directories from the output after decryption:
+
+```sh
+python decrypt.py /path/to/encrypted.ipa /path/to/decrypted.ipa \
+  --credential /path/to/credential.bin --strip-metadata
+```
+
 The decryptor uses each IPA's SINF and SUPF/SUPP records to derive page keys,
 decrypt its encrypted pages, and clear `cryptid`.
 

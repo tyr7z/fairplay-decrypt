@@ -3,9 +3,12 @@
 import io
 import struct
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
+from zipfile import ZIP_DEFLATED, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "credential-retrieval"))
@@ -147,6 +150,71 @@ class ContainerTests(unittest.TestCase):
         self.assertEqual(decrypt.supf_paths(names), [prefix + ".v5.supf"])
         names.remove(prefix + ".v5.supf")
         self.assertEqual(decrypt.supf_paths(names), [prefix + ".v4.supp"])
+
+
+class MetadataTests(unittest.TestCase):
+    def test_metadata_is_preserved_by_default_and_stripped_only_with_flag(self):
+        binary = "Payload/Test.app/Test"
+        encrypted = thin(core.ARM64)
+        plaintext = thin(core.ARM64, cryptid=0)
+        metadata = {
+            "iTunesMetadata.plist": b"store metadata",
+            "iTunesArtwork": b"artwork",
+            "iTunesArtwork@2x": b"artwork retina",
+            "META-INF/com.apple.ZipMetadata.plist": b"zip metadata",
+            "Payload/Test.app/SC_Info/": b"",
+            "Payload/Test.app/SC_Info/Test.sinf": b"license",
+            "Payload/Test.app/SC_Info/Test.supf": b"page keys",
+            "Payload/Test.app/Watch/Watch.app/SC_Info/Watch.sinf": b"watch license",
+            "SC_Info/root.sinf": b"root license",
+        }
+        resources = {
+            binary: encrypted,
+            "Payload/Test.app/Info.plist": b"app info",
+            "Payload/Test.app/Resources/SC_Information/file": b"resource",
+            "Payload/Test.app/SC_Info.txt": b"resource",
+            "Payload/Test.app/iTunesArtwork": b"bundled resource",
+            "META-INF/other.plist": b"other metadata",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "input.ipa"
+            credential = root / "credential.bin"
+            credential.write_bytes(bytes(16))
+            with ZipFile(source, "w", compression=ZIP_DEFLATED) as archive:
+                for name, data in (metadata | resources).items():
+                    archive.writestr(name, data)
+            for strip in (False, True):
+                with self.subTest(strip=strip):
+                    output = root / ("stripped.ipa" if strip else "kept.ipa")
+                    argv = [
+                        "decrypt.py",
+                        str(source),
+                        str(output),
+                        "--credential",
+                        str(credential),
+                    ]
+                    if strip:
+                        argv.append("--strip-metadata")
+                    with patch.object(sys, "argv", argv), patch.object(
+                        decrypt, "decrypt_binary", return_value=(plaintext, 1)
+                    ) as decrypt_binary, redirect_stdout(io.StringIO()):
+                        decrypt.main()
+                    decrypt_binary.assert_called_once_with(
+                        encrypted, b"license", b"page keys", bytes(16)
+                    )
+                    expected = resources if strip else metadata | resources
+                    with ZipFile(output) as archive:
+                        self.assertEqual(set(archive.namelist()), set(expected))
+                        for name, data in expected.items():
+                            self.assertEqual(
+                                archive.read(name),
+                                plaintext if name == binary else data,
+                            )
+                            if not name.endswith("/"):
+                                self.assertEqual(
+                                    archive.getinfo(name).compress_type, ZIP_DEFLATED
+                                )
 
 
 class SSHMergeTests(unittest.TestCase):
